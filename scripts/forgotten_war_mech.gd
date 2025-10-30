@@ -68,13 +68,38 @@ func _setup_radio_call_scene() -> void:
 
 
 func _setup_last_stand_scene() -> void:
-	# TODO: Setup for combat scene
-	pass
+	# Add player to group for enemies to find
+	add_to_group("player")
+	
+	# Fade in from black
+	var fade_in := get_node("../UILayer/FadeIn")
+	await get_tree().create_timer(0.5).timeout
+	var tween := create_tween()
+	tween.tween_property(fade_in, "modulate:a", 0.0, 1.5)
 
 
 func _setup_final_charge_scene() -> void:
-	# TODO: Setup for self-destruct scene
-	pass
+	# Add player to group
+	add_to_group("player")
+	
+	# Fade in from black
+	var fade_in := get_node("../UILayer/FadeIn")
+	await get_tree().create_timer(0.5).timeout
+	var tween := create_tween()
+	tween.tween_property(fade_in, "modulate:a", 0.0, 1.5)
+	
+	# Show warning after delay
+	await get_tree().create_timer(2.0).timeout
+	var warning_label := get_node("../UILayer/WarningLabel")
+	var warning_tween := create_tween()
+	warning_tween.set_loops(5)
+	warning_tween.tween_property(warning_label, "modulate:a", 1.0, 0.3)
+	warning_tween.tween_property(warning_label, "modulate:a", 0.0, 0.3)
+	
+	# Show self-destruct prompt
+	await get_tree().create_timer(3.0).timeout
+	var prompt_tween := create_tween()
+	prompt_tween.tween_property(prompt_label, "modulate:a", 1.0, 0.5)
 
 
 func _physics_process(delta: float) -> void:
@@ -135,13 +160,81 @@ func _process_radio_call_scene(delta: float) -> void:
 
 
 func _process_last_stand_scene(delta: float) -> void:
-	# TODO: Implement basic combat movement
-	pass
+	# Basic WASD movement (no strafing for simplicity)
+	var input_dir := Vector2.ZERO
+	
+	if Input.is_action_pressed("move_forward"):
+		input_dir.y = 1.0
+	if Input.is_action_pressed("move_back"):
+		input_dir.y = -1.0
+	if Input.is_action_pressed("move_left"):
+		input_dir.x = -1.0
+	if Input.is_action_pressed("move_right"):
+		input_dir.x = 1.0
+	
+	input_dir = input_dir.normalized()
+	
+	# Apply movement
+	if input_dir != Vector2.ZERO:
+		var move_dir := transform.basis * Vector3(input_dir.x, 0, -input_dir.y)
+		velocity.x = move_dir.x * walk_speed
+		velocity.z = move_dir.z * walk_speed
+		
+		# Rotate toward movement direction
+		var target_rotation := atan2(move_dir.x, move_dir.z)
+		rotation.y = lerp_angle(rotation.y, target_rotation, rotation_speed * delta)
+	else:
+		velocity.x = lerp(velocity.x, 0.0, 10.0 * delta)
+		velocity.z = lerp(velocity.z, 0.0, 10.0 * delta)
+	
+	# Gravity
+	if not is_on_floor():
+		velocity.y -= 20.0 * delta
+	else:
+		velocity.y = 0.0
+	
+	# Simple melee attack (space key)
+	if Input.is_action_just_pressed("self_destruct"):
+		_perform_melee_attack()
+	
+	# Check if all enemies dead (scene completion)
+	if scene_time > 5.0:  # Give some time before checking
+		var enemies_left := get_tree().get_nodes_in_group("enemies")
+		if enemies_left.size() == 0 and not fade_out_started:
+			await get_tree().create_timer(2.0).timeout
+			_trigger_scene_2_complete()
 
 
 func _process_final_charge_scene(delta: float) -> void:
-	# TODO: Implement final charge movement
-	pass
+	# Auto-move forward + player can adjust direction
+	var input_dir := Vector2(0, 1)  # Always moving forward
+	
+	# Allow slight directional control
+	if Input.is_action_pressed("move_left"):
+		input_dir.x -= 0.3
+	if Input.is_action_pressed("move_right"):
+		input_dir.x += 0.3
+	
+	input_dir = input_dir.normalized()
+	
+	# Apply movement
+	var move_dir := transform.basis * Vector3(input_dir.x, 0, -input_dir.y)
+	velocity.x = move_dir.x * walk_speed
+	velocity.z = move_dir.z * walk_speed
+	
+	# Rotate toward movement direction
+	var target_rotation := atan2(move_dir.x, move_dir.z)
+	rotation.y = lerp_angle(rotation.y, target_rotation, rotation_speed * delta)
+	
+	# Gravity
+	if not is_on_floor():
+		velocity.y -= 20.0 * delta
+	else:
+		velocity.y = 0.0
+	
+	# Check for self-destruct input
+	if Input.is_action_just_pressed("self_destruct") and scene_time > 5.0:
+		_trigger_self_destruct()
 
 
 func _update_dialogue_sequence() -> void:
@@ -167,6 +260,16 @@ func _update_dialogue_sequence() -> void:
 		current_dialogue_index += 1
 
 
+func _perform_melee_attack() -> void:
+	# Simple area damage for nearby enemies
+	var nearby_enemies := get_tree().get_nodes_in_group("enemies")
+	for enemy in nearby_enemies:
+		if enemy is BasicEnemyMech:
+			var distance := global_position.distance_to(enemy.global_position)
+			if distance < 8.0:  # Melee range
+				enemy.take_damage(50.0)
+
+
 func _trigger_fade_out() -> void:
 	fade_out_started = true
 	
@@ -174,7 +277,8 @@ func _trigger_fade_out() -> void:
 	var ui_tween := create_tween()
 	ui_tween.set_parallel(true)
 	ui_tween.tween_property(dialogue_box, "modulate:a", 0.0, 1.0)
-	ui_tween.tween_property(prompt_label, "modulate:a", 0.0, 1.0)
+	if prompt_label:
+		ui_tween.tween_property(prompt_label, "modulate:a", 0.0, 1.0)
 	
 	# Fade to black
 	var fade_tween := create_tween()
@@ -188,9 +292,62 @@ func _trigger_fade_out() -> void:
 	TransitionManager.load_scene("res://scenes/forgotten_war/forgotten_war_scene_2.tscn")
 
 
+func _trigger_scene_2_complete() -> void:
+	fade_out_started = true
+	
+	# Fade to black
+	var fade_tween := create_tween()
+	fade_tween.tween_property(fade_overlay, "modulate:a", 1.0, 2.0)
+	
+	await fade_tween.finished
+	await get_tree().create_timer(0.5).timeout
+	
+	# Transition to scene 3
+	TransitionManager.load_scene("res://scenes/forgotten_war/forgotten_war_scene_3.tscn")
+
+
+func _trigger_self_destruct() -> void:
+	fade_out_started = true
+	
+	# Hide UI prompts
+	if prompt_label:
+		prompt_label.visible = false
+	
+	# Massive white flash
+	var white_flash := get_node("../UILayer/WhiteFlash")
+	var explosion_light := get_node("../ExplosionLight")
+	
+	# Flash sequence
+	var flash_tween := create_tween()
+	flash_tween.set_parallel(true)
+	flash_tween.tween_property(white_flash, "modulate:a", 1.0, 0.1)
+	flash_tween.tween_property(explosion_light, "light_energy", 20.0, 0.1)
+	
+	await flash_tween.finished
+	await get_tree().create_timer(0.5).timeout
+	
+	# Fade white flash to black
+	var black_tween := create_tween()
+	black_tween.set_parallel(true)
+	black_tween.tween_property(white_flash, "modulate:a", 0.0, 1.5)
+	black_tween.tween_property(fade_overlay, "modulate:a", 1.0, 1.5)
+	black_tween.tween_property(explosion_light, "light_energy", 0.0, 1.5)
+	
+	await black_tween.finished
+	await get_tree().create_timer(1.0).timeout
+	
+	# Transition to lab scene (to be created)
+	# For now, just show black screen with text
+	print("End of Forgotten War sequence - Transition to Lab Scene")
+	# TransitionManager.load_scene("res://scenes/lab/lab_scene.tscn")
+
+
 func _input(event: InputEvent) -> void:
-	# Skip scene with ESC or Space (for testing)
-	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept"):
+	# Skip scene with ESC (for testing)
+	if event.is_action_pressed("ui_cancel"):
 		if scene_time > 3.0:  # Prevent immediate skip
-			_trigger_fade_out()
+			if scene_mode == "final_charge":
+				_trigger_self_destruct()
+			else:
+				_trigger_fade_out()
 
