@@ -1,0 +1,150 @@
+[gd_scene load_steps=4 format=3 uid="uid://cqy3xh8n5f5ob"]
+
+[ext_resource type="PackedScene" uid="uid://d0ooekvdmea65" path="res://Mars0209.glb" id="1_player_mech"]
+[ext_resource type="Script" path="res://scripts/forgotten_war_mech.gd" id="2_mech_script"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_1"]
+sky_top_color = Color(0.8, 0.4, 0.2, 1)
+sky_horizon_color = Color(0.6, 0.3, 0.15, 1)
+ground_bottom_color = Color(0.2, 0.15, 0.1, 1)
+ground_horizon_color = Color(0.4, 0.25, 0.15, 1)
+
+[node name="ForgottenWarScene1" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="Environment" type="Environment" parent="WorldEnvironment"]
+background_mode = 2
+sky_custom_fov = 120.0
+ambient_light_source = 3
+ambient_light_color = Color(0.8, 0.5, 0.3, 1)
+ambient_light_energy = 0.5
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.7, 0.4, 0.2, 1)
+fog_density = 0.01
+volumetric_fog_enabled = true
+volumetric_fog_density = 0.01
+volumetric_fog_albedo = Color(0.8, 0.5, 0.3, 1)
+
+[node name="Sky" type="Sky" parent="WorldEnvironment/Environment"]
+sky_material = SubResource("ProceduralSkyMaterial_1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.433013, 0.25, 0, 0.5, 0.866025, -0.5, -0.75, 0.433013, 0, 50, 0)
+light_color = Color(1, 0.7, 0.5, 1)
+light_energy = 0.8
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="."]
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground"]
+transform = Transform3D(100, 0, 0, 0, 1, 0, 0, 0, 100, 0, 0, 0)
+
+[node name="PlaneMesh" type="PlaneMesh" parent="Ground/MeshInstance3D"]
+material = null
+size = Vector2(10, 10)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+
+[node name="BoxShape3D" type="BoxShape3D" parent="Ground/CollisionShape3D"]
+size = Vector3(1000, 0.1, 1000)
+
+[node name="Player" type="CharacterBody3D" parent="." node_paths=PackedStringArray("camera")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+script = ExtResource("2_mech_script")
+scene_mode = "radio_call"
+camera = NodePath("CameraMount/Camera3D")
+
+[node name="MechModel" parent="Player" instance=ExtResource("1_player_mech")]
+transform = Transform3D(3, 0, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0)
+
+[node name="CapsuleShape3D" type="CapsuleShape3D" parent="Player/CollisionShape3D"]
+radius = 2.0
+height = 10.0
+
+[node name="CameraMount" type="Node3D" parent="Player"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Player/CameraMount"]
+transform = Transform3D(1, 0, 0, 0, 0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 5, 15)
+fov = 75.0
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+
+[node name="DialogueBox" type="PanelContainer" parent="UILayer"]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -400.0
+offset_top = -150.0
+offset_right = 400.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="MarginContainer" type="MarginContainer" parent="UILayer/DialogueBox"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 20
+
+[node name="DialogueLabel" type="RichTextLabel" parent="UILayer/DialogueBox/MarginContainer"]
+layout_mode = 2
+theme_override_colors/default_color = Color(1, 0.8, 0.6, 1)
+theme_override_font_sizes/normal_font_size = 18
+bbcode_enabled = true
+text = "[wave][color=red]\"Fall back to the ridge!\"[/color][/wave]"
+fit_content = true
+
+[node name="PromptLabel" type="Label" parent="UILayer"]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -150.0
+offset_top = 200.0
+offset_right = 150.0
+offset_bottom = 250.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 24
+text = "Press W to move forward"
+horizontal_alignment = 1
+
+[node name="FadeOverlay" type="ColorRect" parent="UILayer"]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"
+
+[node name="DebrisParticles" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, -20)
+emitting = true
+amount = 50
+lifetime = 3.0
+visibility_aabb = AABB(-20, -5, -20, 40, 20, 40)
+
+[node name="SmokeParticles" type="GPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 0, -40)
+emitting = true
+amount = 100
+lifetime = 5.0
+visibility_aabb = AABB(-30, 0, -30, 60, 50, 60)
+
